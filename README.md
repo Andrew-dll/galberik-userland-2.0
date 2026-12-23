@@ -54,19 +54,20 @@ From there the exploit builds a full returning chain:
 | `14.20` | static verified |
 | `14.22` | static verified |
 | `14.23` | static verified |
-| `14.40` | static verified |
+| `14.40` | validated on device (one retail boot) |
 | `14.42` | validated on device |
 
-Firmware 13.60 and 14.42 were validated end-to-end on retail consoles. The
-intermediate profiles (14.00, 14.10, 14.20, 14.22, 14.23, 14.40) were derived
-and verified against their decrypted retail modules and share the same
-auto-calibrating chain. All firmware entries use the same shared layout and
+Firmware 13.60 and 14.42 were validated end-to-end on retail consoles by the
+original author. Firmware 14.40 completed a separate one-boot retail validation
+described below. The remaining profiles (14.00, 14.10, 14.20, 14.22, 14.23)
+were derived and verified against their decrypted retail modules and share
+the same auto-calibrating chain. All firmware entries use the same shared layout and
 transparent auto-calibration; there are no query parameters or interactive
 modes.
 
 ## Requirements
 
-- A PS5 on firmware 13.60 or 14.42.
+- A PS5 on firmware 13.60, 14.40, or 14.42.
 - A host on the same LAN with Python 3 (no third-party Python packages).
 - Network access from the console to the host for DNS and HTTPS.
 
@@ -132,9 +133,21 @@ The page console shows one line per stage:
 - `Notification sent` confirms the inline request reached
   `sceKernelSendNotificationRequest`; the PS5 displays the notification with
   `NOTIFY_TEXT`.
-- The clean-return tail leaves WebContent alive. Both profiles survived 50
-  consecutive runs without a `SceNKWebProcess` crash and continued to work
-  after a console reboot.
+- The clean-return tail leaves WebContent alive. The 13.60 and 14.42 profiles
+  survived 50 consecutive runs without a `SceNKWebProcess` crash and
+  continued to work after a console reboot.
+
+### 14.40 retail validation
+
+On 2026-12-23, OGScriptKid ran the `4293c910` chain once on a retail PS5.
+System Information had previously confirmed firmware 14.40, and the test page
+also reported 14.40 in its User-Agent. The chain scripts and diagnostic
+HTML were unchanged; a local same-origin logging hook was added to `misc.js`
+and the page was opened from a small landing page. The captured stages reported
+`Firmware: 14.40`, a module base, process ID 78, and the notification call. The
+PS5 system notification appeared separately from the page text, and WebContent
+remained open after the call. This is a one-boot userland result, not a 50-run
+stability claim or a kernel jailbreak result.
 
 ## Offsets
 
