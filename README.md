@@ -53,22 +53,27 @@ From there the exploit builds a full returning chain:
 | `14.10` | static verified |
 | `14.20` | static verified |
 | `14.22` | static verified |
-| `14.23` | static verified |
+| `14.23` | runtime validated (two fresh boots; credit: @ogscriptkidd) |
 | `14.40` | runtime validated (credit: @ogscriptkidd) |
 | `14.42` | validated on device |
 
 Firmware 13.60 and 14.42 were validated end-to-end on retail consoles. Firmware
-14.40 was runtime-validated on a retail PS5 by
+14.23 completed the userland notification path on a retail PS5 on two fresh
+boots, with the system notification independently captured by
+[@ogscriptkidd](https://github.com/ogscriptkidd). See the
+[14.23 validation note](VALIDATION-14.23.md) for the exact scope and evidence.
+Firmware 14.40 was runtime-validated on a retail PS5 by
 [@ogscriptkidd](https://github.com/ogscriptkidd) on a single boot (userland
 notification path; no repeated-run reliability claim). The intermediate
-profiles (14.00, 14.10, 14.20, 14.22, 14.23, 14.40) were derived and verified
+profiles (14.00, 14.10, 14.20, 14.22) were derived and verified
 against their decrypted retail modules and share the same auto-calibrating
 chain. All firmware entries use the same shared layout and transparent
 auto-calibration; there are no query parameters or interactive modes.
 
 ## Requirements
 
-- A PS5 on firmware 13.60 or 14.42.
+- A PS5 on a firmware listed above. Retail results currently cover 13.60,
+  14.23, 14.40 and 14.42; the other profiles have static verification only.
 - A host on the same LAN with Python 3 (no third-party Python packages).
 - Network access from the console to the host for DNS and HTTPS.
 
