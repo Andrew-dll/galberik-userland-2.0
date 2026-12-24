@@ -271,3 +271,7 @@ Use this only on hardware you own and are authorised to test.
 MIT. See [LICENSE](LICENSE) for the full text.
 
 Attribution: if you host, mirror, redistribute, or publish this project or a derivative on a website, repository, archive, or service, you must credit Andriushka.exe (Andrew-dll) and link to https://github.com/Andrew-dll/galberik-userland-2.0.
+
+## Credits
+
+Thanks to ufm42: studying wobkot made it possible to understand this code and write it cleanly.
