@@ -7,21 +7,28 @@
 <p align="center">
   <img src="https://img.shields.io/badge/platform-PS5-003791?style=for-the-badge&logo=playstation&logoColor=white" alt="platform">
   <img src="https://img.shields.io/badge/firmware-13.60%20--%2014.42-2ea44f?style=for-the-badge" alt="firmware">
-  <img src="https://img.shields.io/badge/privilege-userland-orange?style=for-the-badge" alt="privilege">
+  <img src="https://img.shields.io/badge/privilege-kernel%20%2B%20userland-orange?style=for-the-badge" alt="privilege">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=for-the-badge" alt="license"></a>
 </p>
 
-Userland-only WebKit exploit for the PlayStation 5 User's Guide WebView, firmware 13.60 through 14.42.
+Exploit suite for the PlayStation 5 User's Guide WebView, firmware 13.60
+through 14.42. On 13.60 the chain continues from userland into a kernel
+exploit, jailbreak and ELF loader; on 14.00 through 14.42 it runs the WebKit
+userland chain.
 
-<h2 align="center">NOT A FULL JAILBREAK!</h2>
+## Scope
 
-> **Scope.** This chain stays in userland. It does not contain a kernel
-> exploit, privilege escalation, or an ELF loader, and the payload runs inside
-> the sandboxed WebContent process (`SceNKWebProcess`).
+- **13.60 — full chain.** Userland exploitation in `SceNKWebProcess` gives
+  arbitrary read/write and ROP; the Relapse kernel exploit then gains kernel
+  read/write, `jailbreak()` patches the process credentials and jail root, and
+  `post_jailbreak()` starts `payloads/kexp.bin` with `payloads/elfldr.elf` to
+  bring up the ELF loader.
+- **14.00–14.42 — userland chain.** The WebKit `CSSSegmentedFontFace::fontRanges`
+  chain runs entirely in userland and ends with a native notification PoC.
 
-## Overview
+## WebKit chain
 
-The chain targets a use-after-free in `CSSSegmentedFontFace::fontRanges`. The
+The WebKit chain targets a use-after-free in `CSSSegmentedFontFace::fontRanges`. The
 native frame keeps a reference to a `FontRanges` stored inside an `m_cache`
 bucket while it loads a font face. A synchronous `FontFace.loaded` resolution
 runs a JavaScript getter installed on `FontFace.prototype.then`; the getter
@@ -44,23 +51,34 @@ From there the exploit builds a full returning chain:
    request, and returns cleanly through the `glyph_extents` error path so the
    WebContent process stays alive.
 
+## Kernel chain (13.60)
+
+Firmware `13.60` runs the Relapse path instead:
+
+1. `src/userland/bint.js` and `src/userland/userland.js` build arbitrary
+   read/write in the WebContent process and a ROP stack that invokes
+   `libkernel_web` syscalls through the 13.60 WebKit gadget offsets.
+2. `src/kernel/memory.js` exposes that arbitrary read/write through the
+   pipe-backed `KernelView`.
+3. `src/kernel/relapse/relapse.js` leaks the kernel base and builds kernel
+   read/write with the AIO use-after-free and `sysctl` objects, using the
+   13.60 offsets in `src/kernel/relapse/offsets.js`.
+4. `src/kernel/payload.js` patches the process credentials and jail root
+   (`jailbreak`), then maps `payloads/kexp.bin` in RWX shared memory and runs
+   it in a pthread with `payloads/elfldr.elf`, starting the ELF loader
+   (`post_jailbreak`).
+
 ## Firmware support
 
-| Firmware | Status |
-|---|---|
-| `13.60` | validated on device |
-| `14.00` | static verified |
-| `14.10` | static verified |
-| `14.20` | static verified |
-| `14.22` | static verified |
-| `14.23` | runtime validated (credit: @ogscriptkidd) |
-| `14.40` | runtime validated (credit: @ogscriptkidd) |
-| `14.42` | validated on device |
+| Firmware | Chain | Status |
+|---|---|---|
+| `13.60` | userland + kernel + jailbreak + ELF loader | runtime verified |
+| `14.00`, `14.10`, `14.20`, `14.22`, `14.23`, `14.40`, `14.42` | WebKit userland chain | runtime verified |
 
 
 ## Requirements
 
-- A PS5 on firmware 13.60 or 14.42.
+- A PS5 on firmware 13.60 through 14.42.
 - A host on the same LAN with Python 3 (no third-party Python packages).
 - Network access from the console to the host for DNS and HTTPS.
 
@@ -83,11 +101,12 @@ On the console:
 1. Settings → Network → Set Up Internet Connection → Advanced → DNS:
    primary = host IP, secondary = `0.0.0.0`.
 2. Settings → User's Guide, accept the untrusted certificate once.
-3. The page detects the firmware, runs the chain and shows the result in the
-   on-screen console; a system notification is displayed and the page remains
+3. The page detects the firmware and runs the matching chain. On `13.60` it
+   proceeds through the kernel exploit, jailbreak and starts the ELF loader;
+   on `14.00`–`14.42` it displays a system notification and the page remains
    alive.
 
-## Chain
+## WebKit chain flow
 
 ```mermaid
 flowchart TD
@@ -109,11 +128,11 @@ flowchart TD
 
 ## Checking the result
 
-The page console shows one line per stage:
+The page console shows one line per stage for the WebKit chain:
 
 ```text
-[+] Agent: Mozilla/5.0 (PlayStation; PlayStation 5/13.60) AppleWebKit/605.1.15 ...
-[+] Firmware: 13.60
+[+] Agent: Mozilla/5.0 (PlayStation; PlayStation 5/14.42) AppleWebKit/605.1.15 ...
+[+] Firmware: 14.42
 [+] Module base: 0x8034c8000
 [+] Process ID: 155
 [+] Notification sent: POC, Hi my PS5!
@@ -129,6 +148,9 @@ The page console shows one line per stage:
 - The clean-return tail leaves WebContent alive. Both profiles survived 50
   consecutive runs without a `SceNKWebProcess` crash and continued to work
   after a console reboot.
+- On `13.60` the console reports the Relapse/jailbreak stages; success means
+  `kexp.bin` and `elfldr.elf` are running and the ELF loader is listening for
+  payloads on port 9021.
 
 ## Offsets
 
@@ -203,7 +225,9 @@ certs/localhost.pem              self-signed TLS material (certificate + key)
 assets/banner.png                Galberik 2.0 banner
 document/en/ps5/
   index.html                     User's Guide entry page
-  src/main.js                    script loader and error handlers
+  payloads/kexp.bin              kernel exploit payload
+  payloads/elfldr.elf            ELF loader payload
+  src/main.js                    firmware router, script loader and error handlers
   src/misc.js                    logger, firmware detection, byte helpers
   src/chain/profiles.js          shared layout, tuning, 13.60 through 14.42 offsets
   src/chain/notify.js            notification request builder constants
@@ -212,18 +236,28 @@ document/en/ps5/
   src/chain/fake.js              fake Font/GlyphPage/Cairo and final chunk
   src/chain/calibrate.js         automatic calibration flow
   src/chain/exploit.js           final round, ROP trigger, final spray
+  src/userland/bint.js           BigInt helpers for the userland ROP
+  src/userland/userland.js       JSC arbitrary read/write and syscall ROP
+  src/kernel/memory.js           pipe-backed KernelView and process helpers
+  src/kernel/payload.js          jailbreak and ELF loader launch
+  src/kernel/relapse/offsets.js  13.60 kernel/userland offsets
+  src/kernel/relapse/relapse.js  AIO UAF + sysctl kernel read/write
 README.md
 LICENSE
 ```
 
 ## Limitations
 
-- No kernel read/write, no credential patch, no root, no ELF loader.
+- The kernel exploit, jailbreak and ELF loader stages are wired for firmware
+  `13.60` only; `14.00`–`14.42` run the WebKit userland chain and end with the
+  notification PoC.
 
 ## Security and legal
 
 This is research code. No firmware binaries, keys, dumps or Sony code are
-included in the repository.
+included in the repository. `payloads/kexp.bin` and `payloads/elfldr.elf` are
+third-party payload binaries (kexp, MIT; ps5-payload-elfldr, GPL-3.0) and
+remain under their respective licenses.
 
 `certs/localhost.pem` is a self-signed development certificate for the fake
 HTTPS host and contains its private key; it is committed so a fresh clone can
