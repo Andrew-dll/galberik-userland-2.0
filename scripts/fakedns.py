@@ -189,12 +189,12 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     ip = args.ip or local_ip()
     if not ip:
-        print("[DNS][ERR] cannot detect the local IPv4 address, pass --ip", flush=True)
+        print("[DNS] cannot detect the local IPv4 address, pass --ip", flush=True)
         return 1
     try:
         upstream = str(ipaddress.IPv4Address(args.dns))
     except ValueError:
-        print("[DNS][ERR] invalid upstream DNS address: " + args.dns, flush=True)
+        print("[DNS] invalid upstream DNS address: " + args.dns, flush=True)
         return 1
     try:
         server = DnsServer((args.bind, args.port), DnsHandler, ip, upstream, args.noforward)

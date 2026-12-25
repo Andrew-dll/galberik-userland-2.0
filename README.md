@@ -46,10 +46,10 @@ From there the exploit builds a full returning chain:
    hash-table state using only CFI-allowed vtables.
 5. Route `cairo_scaled_font_glyph_extents` through the cache-hit path and
    stack pivot (`mov rsp, rdi; ret`).
-6. Run a 38-qword ROP chain that resolves `libkernel_web`, calls `getpid`,
-   calls `sceKernelSendNotificationRequest` with an inline `0xc30`-byte
-   request, and returns cleanly through the `glyph_extents` error path so the
-   WebContent process stays alive.
+6. Run a 28-qword ROP chain that resolves `libkernel_web`, calls
+   `sceKernelSendNotificationRequest` with an inline `0xc30`-byte request, and
+   returns cleanly through the `glyph_extents` error path so the WebContent
+   process stays alive.
 
 ## Kernel chain (13.60)
 
@@ -116,8 +116,8 @@ flowchart TD
     D --> E["Fake FontRanges / range write"]
     E --> F["StringImpl OOB read + CSSFontAccessor vtable leak"]
     F --> G["Fake Font / GlyphPage / Cairo cache-hit"]
-    G --> H["Stack pivot and 38-qword clean-return ROP"]
-    H --> I["getpid + sceKernelSendNotificationRequest"]
+    G --> H["Stack pivot and 28-qword clean-return ROP"]
+    H --> I["sceKernelSendNotificationRequest"]
     I --> J["Clean return to JavaScript"]
 
     classDef entry fill:#003791,stroke:#003791,color:#ffffff;
@@ -134,14 +134,12 @@ The page console shows one line per stage for the WebKit chain:
 [+] Agent: Mozilla/5.0 (PlayStation; PlayStation 5/14.42) AppleWebKit/605.1.15 ...
 [+] Firmware: 14.42
 [+] Module base: 0x8034c8000
-[+] Process ID: 155
 [+] Notification sent: POC, Hi my PS5!
 ```
 
 - `Firmware` is detected from the User-Agent profile.
 - `Module base` is the leaked `libSceNKWebKit` base from the `CSSFontAccessor`
   vtable.
-- `Process ID` is read from the qword written by the ROP call to `getpid`.
 - `Notification sent` confirms the inline request reached
   `sceKernelSendNotificationRequest`; the PS5 displays the notification with
   `NOTIFY_TEXT`.
@@ -180,7 +178,6 @@ same offset set.
 | `vtable_css_font_accessor` | `0x317BC48` | `0x3180C10` | `0x31808F0` | `0x3198DE8` |
 | `vtable_trivial_font_accessor` | `0x317BC88` | `0x3180C50` | `0x3180930` | `0x3198E28` |
 | `lk_errno` | `0xF7D0` | `0xF890` | `0xF890` | `0xF890` |
-| `lk_getpid` | `0x1B860` | `0x1BA50` | `0x1BA50` | `0x1BA50` |
 | `lk_notify` | `0x48B0` | `0x49A0` | `0x49A0` | `0x49A0` |
 
 Shared layout values:
@@ -195,7 +192,7 @@ Shared layout values:
 | `notifySize` | `0xC30` |
 | fake `GlyphPage` | `U + 0x230` |
 | fake `Font` | `U + 0x17C` |
-| ROP words | 38 qwords, clean-return |
+| ROP words | 28 qwords, clean-return |
 
 Heap calibration is performed automatically at run time; no firmware-specific
 heap indices are stored in the profiles.
@@ -231,7 +228,7 @@ document/en/ps5/
   src/misc.js                    logger, firmware detection, byte helpers
   src/chain/profiles.js          shared layout, tuning, 13.60 through 14.42 offsets
   src/chain/notify.js            notification request builder constants
-  src/chain/rop.js               38-qword clean-return ROP builder
+  src/chain/rop.js               28-qword clean-return ROP builder
   src/chain/heap.js              UAF trigger, leak, write16/OOB, module base
   src/chain/fake.js              fake Font/GlyphPage/Cairo and final chunk
   src/chain/calibrate.js         automatic calibration flow

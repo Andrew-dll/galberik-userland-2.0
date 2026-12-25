@@ -18,6 +18,8 @@ CERT = os.path.join(ROOT, "certs", "localhost.pem")
 DOCUMENT_ROOT = os.path.join(ROOT, "document")
 DNS_SCRIPT = os.path.join(ROOT, "scripts", "fakedns.py")
 BIND = "0.0.0.0"
+HTTPS_PORT = 443
+DNS_PORT = 53
 DNS_START_WAIT = 1.0
 
 
@@ -36,7 +38,7 @@ class HostHandler(http.server.SimpleHTTPRequestHandler):
         print("[LOG] %s %s %s" % (self.command, self.path, code), flush=True)
 
     def log_error(self, fmt, *args):
-        print("[LOG][ERR] " + (fmt % args), flush=True)
+        print("[LOG] " + (fmt % args), flush=True)
 
     def replace_locale(self):
         self.path = re.sub(r"^/document/(\w{2})/ps5", "/document/en/ps5", self.path)
@@ -86,7 +88,7 @@ class HostServer(http.server.ThreadingHTTPServer):
     daemon_threads = True
 
     def handle_error(self, request, client_address):
-        print("[LOG][ERR] connection from %s failed: %s" % (client_address[0], sys.exc_info()[1]), flush=True)
+        print("[LOG] connection from %s failed: %s" % (client_address[0], sys.exc_info()[1]), flush=True)
 
 
 def parse_port(text):
@@ -108,8 +110,8 @@ def parse_ip(text):
 
 def build_parser():
     parser = argparse.ArgumentParser(description="HTTPS host and fake DNS launcher for the PS5 User's Guide page")
-    parser.add_argument("--port", type=parse_port, default=443)
-    parser.add_argument("--dns-port", type=parse_port, default=53)
+    parser.add_argument("--port", type=parse_port, default=HTTPS_PORT)
+    parser.add_argument("--dns-port", type=parse_port, default=DNS_PORT)
     parser.add_argument("--ip", type=parse_ip, default=None)
     parser.add_argument("--no-dns", action="store_true")
     return parser
@@ -129,7 +131,7 @@ def local_ip():
 def require_cert():
     if os.path.isfile(CERT) and os.path.getsize(CERT) > 0:
         return True
-    print("[LOG][ERR] missing certificate " + CERT + ", restore it from the repository", flush=True)
+    print("[LOG] missing certificate " + CERT + ", restore it from the repository", flush=True)
     return False
 
 
@@ -178,7 +180,7 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     ip = args.ip or local_ip()
     if not ip:
-        print("[LOG][ERR] cannot detect the local IPv4 address, pass --ip", flush=True)
+        print("[LOG] cannot detect the local IPv4 address, pass --ip", flush=True)
         return 1
     if not require_cert():
         return 1
@@ -186,12 +188,12 @@ def main(argv=None):
     if not args.no_dns:
         dns_process = start_dns(ip, args.dns_port)
         if dns_process is None:
-            print("[LOG][ERR] dns failed on port %d" % args.dns_port, flush=True)
+            print("[LOG] dns failed on port %d" % args.dns_port, flush=True)
             return 1
     try:
         server = create_server(args.port)
     except (OSError, ssl.SSLError) as error:
-        print("[LOG][ERR] cannot start HTTPS host on %s:%d: %s" % (BIND, args.port, error), flush=True)
+        print("[LOG] cannot start HTTPS host on %s:%d: %s" % (BIND, args.port, error), flush=True)
         stop_dns(dns_process)
         return 1
     print("[LOG] serving[%s]:%d" % (ip, args.port), flush=True)

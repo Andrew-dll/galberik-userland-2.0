@@ -216,10 +216,6 @@ async function make_pipe() {
 }
 
 async function close_fd(fd) {
-  if (!Number.isFinite(fd) || fd === 0) {
-    return;
-  }
-
   if ((await fn.close.invoke(fd)) === -1) {
     throw new SyscallError(`Unable to close fd ${fd} !!`);
   }
